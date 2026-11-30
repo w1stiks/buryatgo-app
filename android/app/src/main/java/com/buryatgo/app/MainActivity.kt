@@ -1,6 +1,6 @@
 package com.buryatgo.app
 
-import android.Manifest
+import android.net.Uri
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -87,7 +87,13 @@ class MainActivity : AppCompatActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
-                if (uri.host == HOST) return false
+                val host = uri.host ?: ""
+                val pay = uri.getQueryParameter("paysuper")
+                if (!pay.isNullOrBlank() && host != HOST) {
+                    view.loadUrl("$START_URL?paysuper=" + Uri.encode(pay))
+                    return true
+                }
+                if (host == HOST || host.endsWith("yoomoney.ru") || host.endsWith("yoomoney.com") || host.endsWith("yookassa.ru")) return false
                 try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { }
                 return true
             }
