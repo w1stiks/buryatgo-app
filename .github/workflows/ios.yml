@@ -1,0 +1,55 @@
+name: Build iPhone IPA
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build Android APK"]
+    types: [completed]
+
+jobs:
+  ipa:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-14
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync latest website
+        run: |
+          git clone --depth 1 https://github.com/w1stiks/buryatgo-site.git /tmp/buryatgo-site
+          mkdir -p android/app/src/main/assets/www
+          rsync -a --delete --exclude '.git' --exclude '.github' /tmp/buryatgo-site/ android/app/src/main/assets/www/
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project and archive
+        run: |
+          cd ios
+          xcodegen generate
+          xcodebuild -project BuryatGo.xcodeproj \
+            -scheme BuryatGo \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/BuryatGo.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+          APP=$(find build/BuryatGo.xcarchive/Products -name '*.app' -type d | head -1)
+          test -n "$APP"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qr "$GITHUB_WORKSPACE/BuryatGo.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/BuryatGo.ipa"
+
+      - name: Publish IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ios-latest --yes --cleanup-tag || true
+          gh release create ios-latest BuryatGo.ipa \
+            --title "BuryatGo iPhone" \
+            --notes "Файл для iPhone. Обычный айфон не ставит его из Telegram сам: нужна программа Sideloadly и Apple ID, либо TrollStore на старой системе." \
+            --latest=false
