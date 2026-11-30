@@ -31,7 +31,7 @@ jobs:
           p = pathlib.Path("android/app/build.gradle.kts")
           text = p.read_text()
           code = 100 + int(os.environ["RUN_NUMBER"])
-          text = re.sub(r"versionCode = \\d+", f"versionCode = {code}", text)
+          text = re.sub(r"versionCode = \d+", f"versionCode = {code}", text)
           try:
               name = json.load(open("android/app/src/main/assets/www/version.json"))["version"]
           except Exception:
